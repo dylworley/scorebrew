@@ -11,7 +11,7 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
-import { AccountRecovery, FeaturePlan, Mfa, UserPool } from 'aws-cdk-lib/aws-cognito'
+import { AccountRecovery, FeaturePlan, Mfa, UserPool, UserPoolOperation } from 'aws-cdk-lib/aws-cognito'
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -97,6 +97,17 @@ export class InfraStack extends cdk.Stack {
             preventUserExistenceErrors: true,
             refreshTokenValidity: cdk.Duration.days(30),
         });
+
+        const postConfirmation = new NodejsFunction(this, 'PostConfirmationFunction', {
+            entry: 'lambda/post-confirmation.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(5),
+            environment: { TABLE_NAME: usersTable.tableName },
+            logGroup: new LogGroup(this, 'PostConfirmationLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+
+        usersTable.grantWriteData(postConfirmation);
+        userPool.addTrigger(UserPoolOperation.POST_CONFIRMATION, postConfirmation);
 
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
