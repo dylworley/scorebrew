@@ -6,15 +6,15 @@
 
 ## 2. Reliability
 - [x] CloudWatch alarm with an email when the dead letter queue is not empty
-- [ ] Set log retention on both Lambdas
-- [ ] Turn on point-in-time recovery for the scores table
-- [ ] Throw at synth time if `ALLOWED_NUMBERS` or `PHONE_NUMBER_ID` is missing
-- [ ] Rename the log message "could not parse message" to "could not process message"
+- [x] Set log retention on both Lambdas
+- [x] Turn on point-in-time recovery for the scores table
+- [x] Throw at synth time if `ALLOWED_NUMBERS` or `PHONE_NUMBER_ID` is missing
+- [x] Rename the log message "could not parse message" to "could not process message"
 
 ## 3. Code quality
-- [ ] Unit tests for the three parsers (valid, invalid, edge cases)
-- [ ] Tests for the webhook signature check and duplicate handling
-- [ ] `typecheck` and `test` scripts in `package.json`
+- [x] Unit tests for the three parsers (valid, invalid, edge cases)
+- [x] Tests for the webhook signature check and duplicate handling
+- [x] `typecheck` and `test` scripts in `package.json`
 - [ ] Type the webhook event instead of `any`
 - [ ] README: what it does, architecture diagram, how to deploy
 - [ ] GitHub Actions: typecheck, test and `cdk synth` on each push

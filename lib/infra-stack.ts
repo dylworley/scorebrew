@@ -15,6 +15,9 @@ import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
         super(scope, id);
+        for (const name of ['ALLOWED_NUMBERS', 'PHONE_NUMBER_ID', 'ALERT_EMAIL']) {
+            if (!process.env[name]) throw new Error(`${name} is missing from .env`);
+        }
 
         const appSecret = StringParameter.fromSecureStringParameterAttributes(this, 'AppSecretParam', { parameterName: '/scoretrack/app-secret' });
         const verifyToken = StringParameter.fromSecureStringParameterAttributes(this, 'VerifyTokenParam', { parameterName: '/scoretrack/verify-token' });

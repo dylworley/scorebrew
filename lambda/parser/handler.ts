@@ -56,7 +56,7 @@ export const handler: SQSHandler = async (event) => {
                 }
             }
         } catch (err) {
-            console.error('could not parse message', (err as Error).message);
+            console.error('could not process message', (err as Error).message);
             failures.push({ itemIdentifier: record.messageId });
         }
     }
