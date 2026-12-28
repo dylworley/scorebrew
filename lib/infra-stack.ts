@@ -10,6 +10,7 @@ import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-clo
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -25,6 +26,7 @@ export class InfraStack extends cdk.Stack {
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(10),
             environment: { ALLOWED_NUMBERS: process.env.ALLOWED_NUMBERS! },
+            logGroup: new LogGroup(this, 'WebhookLogs', { retention: RetentionDays.ONE_MONTH}),
         });
 
         //Create dead letter queue and main queue for the Lambda Function
@@ -52,6 +54,7 @@ export class InfraStack extends cdk.Stack {
             sortKey: { name: 'gameKey', type: AttributeType.STRING },
             billingMode: BillingMode.PAY_PER_REQUEST,
             removalPolicy: cdk.RemovalPolicy.RETAIN, // Retain the table when the stack is deleted
+            pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true},
         });
 
         const parser = new NodejsFunction(this, 'ParserFunction', {
@@ -59,6 +62,7 @@ export class InfraStack extends cdk.Stack {
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(30),
             environment: { TABLE_NAME: scoresTable.tableName, PHONE_NUMBER_ID: process.env.PHONE_NUMBER_ID! },
+            logGroup: new LogGroup(this, 'ParserLogs', { retention: RetentionDays.ONE_MONTH }),
         });
 
         scoresTable.grantWriteData(parser);
