@@ -15,7 +15,7 @@
 - [x] Unit tests for the three parsers (valid, invalid, edge cases)
 - [x] Tests for the webhook signature check and duplicate handling
 - [x] `typecheck` and `test` scripts in `package.json`
-- [ ] Type the webhook event instead of `any`
+- [x] Type the webhook event instead of `any`
 - [ ] README: what it does, architecture diagram, how to deploy
 - [x] GitHub Actions: typecheck, test and `cdk synth` on each push
 

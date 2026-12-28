@@ -60,6 +60,18 @@ export class InfraStack extends cdk.Stack {
             pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true},
         });
 
+        const usersTable = new Table(this, 'UsersTable', {
+            partitionKey: { name: 'userId', type: AttributeType.STRING },
+            billingMode: BillingMode.PAY_PER_REQUEST,
+            removalPolicy: cdk.RemovalPolicy.RETAIN,
+            pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+        });
+
+        usersTable.addGlobalSecondaryIndex({
+            indexName: 'phone-index',
+            partitionKey: { name: 'phone', type: AttributeType.STRING },
+        });
+
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
             runtime: Runtime.NODEJS_24_X,
