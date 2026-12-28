@@ -17,7 +17,7 @@
 - [x] `typecheck` and `test` scripts in `package.json`
 - [ ] Type the webhook event instead of `any`
 - [ ] README: what it does, architecture diagram, how to deploy
-- [ ] GitHub Actions: typecheck, test and `cdk synth` on each push
+- [x] GitHub Actions: typecheck, test and `cdk synth` on each push
 
 ## 4. New features needed before the front end
 - [ ] Users table (`userId` key, index on `phone`)
