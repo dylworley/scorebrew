@@ -12,6 +12,9 @@ import { Topic } from 'aws-cdk-lib/aws-sns';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { AccountRecovery, FeaturePlan, Mfa, UserPool, UserPoolOperation } from 'aws-cdk-lib/aws-cognito'
+import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -93,7 +96,7 @@ export class InfraStack extends cdk.Stack {
         });
 
         const webClient = userPool.addClient('WebClient', {
-            authFlows: { userSrp: true },
+            authFlows: { userSrp: true, adminUserPassword: true },
             preventUserExistenceErrors: true,
             refreshTokenValidity: cdk.Duration.days(30),
         });
@@ -108,6 +111,31 @@ export class InfraStack extends cdk.Stack {
 
         usersTable.grantWriteData(postConfirmation);
         userPool.addTrigger(UserPoolOperation.POST_CONFIRMATION, postConfirmation);
+
+        const me = new NodejsFunction(this, 'MeFunction', {
+            entry: 'lambda/api/me.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(5),
+            environment: { TABLE_NAME: usersTable.tableName },
+            logGroup: new LogGroup(this, 'MeLogs', {retention: RetentionDays.ONE_MONTH}),
+        });
+        usersTable.grantReadData(me);
+
+        const api = new HttpApi(this, 'Api', {
+            createDefaultStage: false});
+            const stage = api.addStage('DefaultStage',{
+                stageName: '$default',
+                autoDeploy: true,
+                throttle: { rateLimit: 10, burstLimit: 20 },
+            });
+            
+            api.addRoutes({
+                path: '/me',
+                methods: [HttpMethod.GET],
+                integration: new HttpLambdaIntegration('MeIntegration', me),
+                authorizer: new HttpUserPoolAuthorizer('Authorizer', userPool, { userPoolClients: [webClient]},)
+            });
+
 
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
@@ -143,5 +171,6 @@ export class InfraStack extends cdk.Stack {
             value: userPool.userPoolId});
         new cdk.CfnOutput(this, 'UserPoolClientId', {
             value: webClient.userPoolClientId });
+        new cdk.CfnOutput(this, 'ApiUrl', { value: stage.url});
     }
 }
