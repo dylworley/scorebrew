@@ -1,6 +1,7 @@
 import { createHmac } from 'crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from './webhook';
+import type { LambdaFunctionURLEvent } from 'aws-lambda';
 
 // vi.hoisted runs before the imports, so the webhook sees these when it loads
 const { send } = vi.hoisted(() => {
@@ -12,7 +13,7 @@ const { send } = vi.hoisted(() => {
 // fake SQS and Parameter Store, so no test touches AWS
 vi.mock('@aws-sdk/client-sqs', () => ({
     SQSClient: class { send = send; },
-    SendMessageCommand: class { constructor(public input: any) {} },
+    SendMessageCommand: class { constructor(public input: any) { } },
 }));
 vi.mock('./secrets', () => ({
     getSecret: async (name: string) =>
@@ -26,14 +27,19 @@ const payload = (from = '447000000001', type = 'text') =>
         entry: [{ changes: [{ value: { messages: [{ id: 'wamid.1', from, type, text: { body: 'hello' }, timestamp: '100' }] } }] }],
     });
 
+const fakeEvent = (method: 'GET' | 'POST',
+    parts: Partial<LambdaFunctionURLEvent>) =>
+    ({
+        headers: {}, ...parts,
+        requestContext: { http: { method } }
+    }) as
+    unknown as LambdaFunctionURLEvent;
+
 const post = (body: string, signature = sign(body)) =>
-    handler({ requestContext: { http: { method: 'POST' } }, headers: { 'x-hub-signature-256': signature }, body });
+    handler(fakeEvent('POST', { headers: { 'x-hub-signature-256': signature }, body }));
 
 const verify = (token: string) =>
-    handler({
-        requestContext: { http: { method: 'GET' } },
-        queryStringParameters: { 'hub.verify_token': token, 'hub.challenge': '12345' },
-    });
+    handler(fakeEvent('GET', { queryStringParameters: { 'hub.verify_token': token, 'hub.challenge': '12345' } }));
 
 beforeEach(() => send.mockReset());
 

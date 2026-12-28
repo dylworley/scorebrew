@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { getSecret } from './secrets';
+import type { LambdaFunctionURLEvent } from 'aws-lambda';
 
 const sqs = new SQSClient({});
 const allowed = (process.env.ALLOWED_NUMBERS ?? '').split(',');
 
-export const handler = async (event: any) => {
+export const handler = async (event: LambdaFunctionURLEvent) => {
 
   const query = event.queryStringParameters ?? {};
 
