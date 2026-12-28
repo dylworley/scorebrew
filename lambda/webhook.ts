@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
+import { getSecret } from './secrets';
 
 const sqs = new SQSClient({});
 const allowed = (process.env.ALLOWED_NUMBERS ?? '').split(',');
@@ -10,7 +11,7 @@ export const handler = async (event: any) => {
 
   //meta checking url is ours
   if (event.requestContext.http.method === 'GET') {
-    if (query['hub.verify_token'] === process.env.VERIFY_TOKEN) {
+    if (query['hub.verify_token'] === await getSecret('/scoretrack/verify-token')) {
       return { statusCode: 200, body: query['hub.challenge'] };
     }
     return { statusCode: 403, body: 'Wrong token' };
@@ -19,7 +20,7 @@ export const handler = async (event: any) => {
   //get the message exactly as it was sent to us, and check the signature
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : event.body ?? '';
 
-  const expected = 'sha256=' + createHmac('sha256', process.env.APP_SECRET!).update(body).digest('hex');
+  const expected = 'sha256=' + createHmac('sha256', await getSecret('/scoretrack/app-secret')).update(body).digest('hex');
   const received = event.headers['x-hub-signature-256'] ?? '';
 
   const genuine = received.length === expected.length && timingSafeEqual(Buffer.from(received),Buffer.from(expected));

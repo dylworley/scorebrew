@@ -1,5 +1,6 @@
 import type { SQSHandler, SQSBatchItemFailure } from 'aws-lambda';
 import { parseMessage } from './games';
+import { getSecret } from '../secrets';
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
 
@@ -9,7 +10,7 @@ async function markRead(messageId: string) {
     const res = await fetch( `https://graph.facebook.com/v27.0/${process.env.PHONE_NUMBER_ID}/messages`, {
         method: 'POST',
         headers: {
-            'Authorization': `Bearer ${process.env.WHATSAPP_TOKEN}`,
+            'Authorization': `Bearer ${await getSecret('/scoretrack/whatsapp-token')}`,
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({
