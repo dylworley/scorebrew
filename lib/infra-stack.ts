@@ -11,6 +11,7 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
+import { AccountRecovery, FeaturePlan, Mfa, UserPool } from 'aws-cdk-lib/aws-cognito'
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -29,7 +30,7 @@ export class InfraStack extends cdk.Stack {
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(10),
             environment: { ALLOWED_NUMBERS: process.env.ALLOWED_NUMBERS! },
-            logGroup: new LogGroup(this, 'WebhookLogs', { retention: RetentionDays.ONE_MONTH}),
+            logGroup: new LogGroup(this, 'WebhookLogs', { retention: RetentionDays.ONE_MONTH }),
         });
 
         //Create dead letter queue and main queue for the Lambda Function
@@ -57,7 +58,7 @@ export class InfraStack extends cdk.Stack {
             sortKey: { name: 'gameKey', type: AttributeType.STRING },
             billingMode: BillingMode.PAY_PER_REQUEST,
             removalPolicy: cdk.RemovalPolicy.RETAIN, // Retain the table when the stack is deleted
-            pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true},
+            pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
         });
 
         const usersTable = new Table(this, 'UsersTable', {
@@ -70,6 +71,31 @@ export class InfraStack extends cdk.Stack {
         usersTable.addGlobalSecondaryIndex({
             indexName: 'phone-index',
             partitionKey: { name: 'phone', type: AttributeType.STRING },
+        });
+
+        const userPool = new UserPool(this, 'UserPool', {
+            featurePlan: FeaturePlan.LITE,
+            selfSignUpEnabled: true,
+            signInAliases: { username: true, preferredUsername: true, email: true, phone: true },
+            signInCaseSensitive: false,
+            standardAttributes: {
+                email: { required: true, mutable: true },
+                fullname: { required: true, mutable: true }
+            },
+            autoVerify: { email: true },
+            keepOriginal: { email: true },
+            passwordPolicy: { minLength: 10 },
+            mfa: Mfa.OPTIONAL,
+            mfaSecondFactor: { sms: false, otp: true },
+            enableSmsRole: false,
+            accountRecovery: AccountRecovery.EMAIL_ONLY,
+            removalPolicy: cdk.RemovalPolicy.RETAIN,
+        });
+
+        const webClient = userPool.addClient('WebClient', {
+            authFlows: { userSrp: true },
+            preventUserExistenceErrors: true,
+            refreshTokenValidity: cdk.Duration.days(30),
         });
 
         const parser = new NodejsFunction(this, 'ParserFunction', {
@@ -102,5 +128,9 @@ export class InfraStack extends cdk.Stack {
         new cdk.CfnOutput(this, 'WebhookUrl', {
             value: url.url,
         })
+        new cdk.CfnOutput(this, 'UserPoolId', {
+            value: userPool.userPoolId});
+        new cdk.CfnOutput(this, 'UserPoolClientId', {
+            value: webClient.userPoolClientId });
     }
 }
