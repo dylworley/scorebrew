@@ -6,6 +6,10 @@ import { Queue } from 'aws-cdk-lib/aws-sqs';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
+import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
+import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
+import { Topic } from 'aws-cdk-lib/aws-sns';
+import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -27,6 +31,21 @@ export class InfraStack extends cdk.Stack {
         const deadLetterQueue = new Queue(this, 'ScoresDeadLetterQueue', { retentionPeriod: cdk.Duration.days(7), });
 
         const scoresQueue = new Queue(this, 'ScoresQueue', { visibilityTimeout: cdk.Duration.seconds(60), deadLetterQueue: { queue: deadLetterQueue, maxReceiveCount: 3 }, });
+
+        const alertTopic = new Topic(this, 'AlertTopic');
+        alertTopic.addSubscription(new EmailSubscription(process.env.ALERT_EMAIL!));
+
+        const deadLetterAlarm = new Alarm(this, 'DeadLetterAlarm', {
+            metric:
+                deadLetterQueue.metricApproximateNumberOfMessagesVisible({ period: cdk.Duration.minutes(5) }),
+            threshold: 1,
+            evaluationPeriods: 1,
+            comparisonOperator:
+                ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treatMissingData: TreatMissingData.NOT_BREACHING,
+        });
+        deadLetterAlarm.addAlarmAction(new SnsAction(alertTopic));
+
 
         const scoresTable = new Table(this, 'ScoresTable', {
             partitionKey: { name: 'player', type: AttributeType.STRING },
