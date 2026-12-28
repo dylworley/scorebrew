@@ -32,3 +32,4 @@
 - [ ] Per-message confirmation (reaction or reply; check Meta pricing)
 - [ ] WorDyl parser
 - [ ] Censorship on names and usernames nothing offensive as this will be on leaderboard
+- [ ] rate limiter on messages that can be sent via webhook

@@ -117,24 +117,51 @@ export class InfraStack extends cdk.Stack {
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(5),
             environment: { TABLE_NAME: usersTable.tableName },
-            logGroup: new LogGroup(this, 'MeLogs', {retention: RetentionDays.ONE_MONTH}),
+            logGroup: new LogGroup(this, 'MeLogs', { retention: RetentionDays.ONE_MONTH }),
         });
         usersTable.grantReadData(me);
 
         const api = new HttpApi(this, 'Api', {
-            createDefaultStage: false});
-            const stage = api.addStage('DefaultStage',{
-                stageName: '$default',
-                autoDeploy: true,
-                throttle: { rateLimit: 10, burstLimit: 20 },
-            });
-            
-            api.addRoutes({
-                path: '/me',
-                methods: [HttpMethod.GET],
-                integration: new HttpLambdaIntegration('MeIntegration', me),
-                authorizer: new HttpUserPoolAuthorizer('Authorizer', userPool, { userPoolClients: [webClient]},)
-            });
+            createDefaultStage: false
+        });
+        const stage = api.addStage('DefaultStage', {
+            stageName: '$default',
+            autoDeploy: true,
+            throttle: { rateLimit: 10, burstLimit: 20 },
+        });
+
+        const authorizer = new HttpUserPoolAuthorizer('Authorizer',
+            userPool, {
+            userPoolClients: [webClient]
+        });
+        api.addRoutes({
+            path: '/me',
+            methods: [HttpMethod.GET],
+            integration: new HttpLambdaIntegration('MeIntegration', me),
+            authorizer,
+        });
+
+        const linkCodesTable = new Table(this, 'LinkCodesTable', {
+            partitionKey: { name: 'code', type: AttributeType.STRING },
+            billingMode: BillingMode.PAY_PER_REQUEST,
+            timeToLiveAttribute: 'expiresAt',
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+        });
+
+        const linkCode = new NodejsFunction(this, 'LinkCodeFunction', {
+            entry: 'lambda/api/link-code.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(5),
+            environment: { TABLE_NAME: linkCodesTable.tableName },
+            logGroup: new LogGroup(this, 'LinkCodeLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+        linkCodesTable.grantWriteData(linkCode);
+        api.addRoutes({
+            path: '/link-code',
+            methods: [HttpMethod.POST],
+            integration: new HttpLambdaIntegration('LinkCodeIntegration', linkCode),
+            authorizer,
+        });
 
 
         const parser = new NodejsFunction(this, 'ParserFunction', {
@@ -168,9 +195,11 @@ export class InfraStack extends cdk.Stack {
             value: url.url,
         })
         new cdk.CfnOutput(this, 'UserPoolId', {
-            value: userPool.userPoolId});
+            value: userPool.userPoolId
+        });
         new cdk.CfnOutput(this, 'UserPoolClientId', {
-            value: webClient.userPoolClientId });
-        new cdk.CfnOutput(this, 'ApiUrl', { value: stage.url});
+            value: webClient.userPoolClientId
+        });
+        new cdk.CfnOutput(this, 'ApiUrl', { value: stage.url });
     }
 }
