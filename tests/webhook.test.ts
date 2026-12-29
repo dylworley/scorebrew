@@ -4,9 +4,9 @@ import { handler } from '../lambda/webhook';
 import type { LambdaFunctionURLEvent } from 'aws-lambda';
 
 // vi.hoisted runs before the imports, so the webhook sees these when it loads
-const { send } = vi.hoisted(() => {
+const { send, withinLimit } = vi.hoisted(() => {
     process.env.QUEUE_URL = 'test-queue';
-    return { send: vi.fn() };
+    return { send: vi.fn(), withinLimit: vi.fn() };
 });
 
 // fake SQS and Parameter Store, so no test touches AWS
@@ -14,6 +14,7 @@ vi.mock('@aws-sdk/client-sqs', () => ({
     SQSClient: class { send = send; },
     SendMessageCommand: class { constructor(public input: any) { } },
 }));
+vi.mock('../lambda/rate-limit', () => ({ withinLimit }));
 vi.mock('../lambda/secrets', () => ({
     getSecret: async (name: string) =>
         ({ '/scoretrack/app-secret': 'test-secret', '/scoretrack/verify-token': 'test-token' })[name],
@@ -40,7 +41,10 @@ const post = (body: string, signature = sign(body)) =>
 const verify = (token: string) =>
     handler(fakeEvent('GET', { queryStringParameters: { 'hub.verify_token': token, 'hub.challenge': '12345' } }));
 
-beforeEach(() => send.mockReset());
+beforeEach(() => {
+    send.mockReset();
+    withinLimit.mockReset().mockResolvedValue(true);
+});
 
 describe('webhook verification', () => {
     it('returns the challenge for the right token', async () => {
@@ -75,6 +79,22 @@ describe('webhook messages', () => {
     it('queues a text from any number', async () => {
         expect(await post(payload('447999999999'))).toMatchObject({ statusCode: 200 });
         expect(send).toHaveBeenCalledOnce();
+    });
+
+    it('counts each message against the sender', async () => {
+        await post(payload());
+        expect(withinLimit).toHaveBeenCalledWith('447000000001');
+    });
+
+    it('drops a message over the limit but still answers 200', async () => {
+        withinLimit.mockResolvedValue(false);
+        expect(await post(payload())).toMatchObject({ statusCode: 200 });
+        expect(send).not.toHaveBeenCalled();
+    });
+
+    it('does not count a request with a bad signature', async () => {
+        await post(payload(), 'sha256=wrong');
+        expect(withinLimit).not.toHaveBeenCalled();
     });
 
     it('ignores anything that is not text', async () => {

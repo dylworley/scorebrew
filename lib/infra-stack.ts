@@ -27,11 +27,20 @@ export class InfraStack extends cdk.Stack {
         const verifyToken = StringParameter.fromSecureStringParameterAttributes(this, 'VerifyTokenParam', { parameterName: '/scoretrack/verify-token' });
         const whatsappToken = StringParameter.fromSecureStringParameterAttributes(this, 'WhatsappTokenParam', { parameterName: '/scoretrack/whatsapp-token' });
 
+        // Counts messages per phone number; rows expire by themselves
+        const rateLimitTable = new Table(this, 'RateLimitTable', {
+            partitionKey: { name: 'id', type: AttributeType.STRING },
+            billingMode: BillingMode.PAY_PER_REQUEST,
+            timeToLiveAttribute: 'expiresAt',
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+        });
+
         // Create a Lambda Function
         const webhook = new NodejsFunction(this, 'WebhookFunction', {
             entry: 'lambda/webhook.ts',
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(10),
+            environment: { RATE_TABLE: rateLimitTable.tableName },
             logGroup: new LogGroup(this, 'WebhookLogs', { retention: RetentionDays.ONE_MONTH }),
         });
 
@@ -254,6 +263,7 @@ export class InfraStack extends cdk.Stack {
             authType: FunctionUrlAuthType.NONE
         });
 
+        rateLimitTable.grant(webhook, 'dynamodb:UpdateItem');
         scoresQueue.grantSendMessages(webhook);
         webhook.addEnvironment('QUEUE_URL', scoresQueue.queueUrl);
 

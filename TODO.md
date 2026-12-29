@@ -38,7 +38,7 @@
 - [ ] Per-message confirmation (reaction or reply; check Meta pricing)
 - [ ] WorDyl parser
 - [x] Censorship on names and usernames nothing offensive as this will be on leaderboard (usernames are filtered; real names are never shown)
-- [ ] rate limiter on messages that can be sent via webhook
+- [x] rate limiter on messages that can be sent via webhook (20 text messages per number per hour)
 
 ## Before going live
 - [ ] Get a real phone number for the bot (still on Meta's test number)

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { getSecret } from './secrets';
+import { withinLimit } from './rate-limit';
 import type { LambdaFunctionURLEvent } from 'aws-lambda';
 
 const sqs = new SQSClient({});
@@ -35,6 +36,12 @@ export const handler = async (event: LambdaFunctionURLEvent) => {
       for (const message of change.value?.messages ?? []) {
         //ignore strangers and anything that isnt text
         if (message.type !== 'text') continue;
+
+        //drop floods; still answer 200, or Meta would send them again
+        if (!(await withinLimit(message.from))) {
+          console.log('rate limit reached, message dropped');
+          continue;
+        }
 
         await sqs.send(new SendMessageCommand({
           QueueUrl: process.env.QUEUE_URL,
