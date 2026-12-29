@@ -75,8 +75,23 @@ describe('parser handler', () => {
         expect(await run(SCORE)).toEqual({ batchItemFailures: [] });
     });
 
+    it('ignores ordinary chat without failing it', async () => {
+        expect(await run('Merry Christmas', 'x'.repeat(5000))).toEqual({ batchItemFailures: [] });
+        expect(findUser).not.toHaveBeenCalled();
+        expect(save).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('never stores the typed text', async () => {
+        await run('Wordle 2,006 1/6 <script>alert(1)</script>\n\n🟩🟩🟩🟩🟩');
+
+        const { Item } = save.mock.calls[0][0];
+        expect(Item).not.toHaveProperty('raw');
+        expect(JSON.stringify(Item)).not.toContain('script');
+    });
+
     it('fails only the bad message in a batch', async () => {
-        expect(await run(SCORE, 'Merry Christmas')).toEqual({ batchItemFailures: [{ itemIdentifier: 'sqs-1' }] });
+        expect(await run(SCORE, 'Wordle 2,007 4/6')).toEqual({ batchItemFailures: [{ itemIdentifier: 'sqs-1' }] });
         expect(save).toHaveBeenCalledOnce();
     });
 

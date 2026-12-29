@@ -1,5 +1,5 @@
 import type { SQSHandler, SQSBatchItemFailure } from 'aws-lambda';
-import { parseMessage } from './games';
+import { isGameMessage, parseMessage } from './games';
 import { getSecret } from '../secrets';
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
@@ -53,13 +53,20 @@ export const handler: SQSHandler = async (event) => {
                 continue;
             }
 
+            // ordinary chat is not an error, so it never reaches the dead letter queue
+            if (!isGameMessage(message.text)) {
+                console.log('ignored a message that is not a score');
+                continue;
+            }
+
             const userId = await findUserId(message.from);
             if (!userId) {
                 console.log('ignored unregistered sender');
                 continue;
             }
 
-            const result = parseMessage(message.text);
+            // the typed text itself is never stored, only the checked values taken from it
+            const { raw, ...result } = parseMessage(message.text);
 
             try {
                 await db.send(new PutCommand({
