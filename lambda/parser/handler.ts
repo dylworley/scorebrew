@@ -3,11 +3,13 @@ import { parseMessage } from './games';
 import { getSecret } from '../secrets';
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { linkCodeFrom } from '../link-message';
+import { linkPhone } from './link';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 async function markRead(messageId: string) {
-    const res = await fetch( `https://graph.facebook.com/v27.0/${process.env.PHONE_NUMBER_ID}/messages`, {
+    const res = await fetch(`https://graph.facebook.com/v27.0/${process.env.PHONE_NUMBER_ID}/messages`, {
         method: 'POST',
         headers: {
             'Authorization': `Bearer ${await getSecret('/scoretrack/whatsapp-token')}`,
@@ -29,6 +31,15 @@ export const handler: SQSHandler = async (event) => {
     for (const record of event.Records) {
         try {
             const message = JSON.parse(record.body); // { id, from, text, timestamp }
+            const code = linkCodeFrom(message.text);
+            if (code) {
+                // Blue ticks tell the user it worked
+                if (await linkPhone(code, message.from)) {
+                    await markRead(message.id).catch((err) => console.error('could not mark message as read', err));
+                }
+                continue;
+            }
+
             const result = parseMessage(message.text);
 
             try {
@@ -38,11 +49,11 @@ export const handler: SQSHandler = async (event) => {
                         player: message.from,
                         gameKey: `${result.game}#${result.puzzle}`,
                         ...result,
-                        sentAt: Number(message.timestamp),    
+                        sentAt: Number(message.timestamp),
                     },
                     ConditionExpression: 'attribute_not_exists(player)',
                 }));
-                console.log('saved', {game: result.game, puzzle: result.puzzle, score: result.score });
+                console.log('saved', { game: result.game, puzzle: result.puzzle, score: result.score });
                 try {
                     await markRead(message.id);
                 } catch (err) {
@@ -50,7 +61,7 @@ export const handler: SQSHandler = async (event) => {
                 }
             } catch (err) {
                 if (err instanceof ConditionalCheckFailedException) {
-                    console.log('duplicate ignored', {game: result.game, puzzle: result.puzzle});
+                    console.log('duplicate ignored', { game: result.game, puzzle: result.puzzle });
                 } else {
                     throw err;
                 }

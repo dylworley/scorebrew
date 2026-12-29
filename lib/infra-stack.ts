@@ -168,11 +168,20 @@ export class InfraStack extends cdk.Stack {
             entry: 'lambda/parser/handler.ts',
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(30),
-            environment: { TABLE_NAME: scoresTable.tableName, PHONE_NUMBER_ID: process.env.PHONE_NUMBER_ID! },
+            environment: {
+                TABLE_NAME: scoresTable.tableName,
+                PHONE_NUMBER_ID: process.env.PHONE_NUMBER_ID!,
+                LINK_CODES_TABLE: linkCodesTable.tableName,
+                USERS_TABLE: usersTable.tableName,
+                USER_POOL_ID: userPool.userPoolId,
+            },
             logGroup: new LogGroup(this, 'ParserLogs', { retention: RetentionDays.ONE_MONTH }),
         });
 
         scoresTable.grantWriteData(parser);
+        linkCodesTable.grantReadWriteData(parser);
+        usersTable.grantWriteData(parser);
+        userPool.grant(parser, 'cognito-idp:AdminUpdateUserAttributes');
         appSecret.grantRead(webhook);
         verifyToken.grantRead(webhook);
         whatsappToken.grantRead(parser);
