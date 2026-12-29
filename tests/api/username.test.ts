@@ -1,6 +1,6 @@
 import { AliasExistsException } from '@aws-sdk/client-cognito-identity-provider';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler } from './username';
+import { handler } from '../../lambda/api/username';
 
 const { db, cognito } = vi.hoisted(() => ({ db: vi.fn(), cognito: vi.fn() }));
 

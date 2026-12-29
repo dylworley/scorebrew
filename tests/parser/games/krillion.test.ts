@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMessage } from './index';
+import { parseMessage } from '../../../lambda/parser/games/index';
 
 // 10 + 30 + 60 + 85 + 100 + 0 + 30 = 315
 const ANSWERS = '🫧🐟🦑🏮🌟⬛🐟';

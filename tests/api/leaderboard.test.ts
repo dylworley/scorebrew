@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler } from './leaderboard';
+import { handler } from '../../lambda/api/leaderboard';
 
 const { send } = vi.hoisted(() => {
     process.env.USERS_TABLE = 'users';

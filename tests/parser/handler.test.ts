@@ -1,6 +1,6 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler } from './handler';
+import { handler } from '../../lambda/parser/handler';
 
 // one fake per thing the handler asks for: who is this, save a score, link a phone
 const { findUser, save, linkPhone } = vi.hoisted(() => ({ findUser: vi.fn(), save: vi.fn(), linkPhone: vi.fn() }));
@@ -13,8 +13,8 @@ vi.mock('@aws-sdk/lib-dynamodb', () => ({
     PutCommand: class { kind = 'put'; constructor(public input: any) {} },
     QueryCommand: class { kind = 'query'; constructor(public input: any) {} },
 }));
-vi.mock('./link', () => ({ linkPhone }));
-vi.mock('../secrets', () => ({ getSecret: async () => 'test-token' }));
+vi.mock('../../lambda/parser/link', () => ({ linkPhone }));
+vi.mock('../../lambda/secrets', () => ({ getSecret: async () => 'test-token' }));
 
 const SCORE = 'Wordle 2,006 1/6\n\n🟩🟩🟩🟩🟩';
 const fetchMock = vi.fn();

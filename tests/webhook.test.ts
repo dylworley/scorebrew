@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler } from './webhook';
+import { handler } from '../lambda/webhook';
 import type { LambdaFunctionURLEvent } from 'aws-lambda';
 
 // vi.hoisted runs before the imports, so the webhook sees these when it loads
@@ -14,7 +14,7 @@ vi.mock('@aws-sdk/client-sqs', () => ({
     SQSClient: class { send = send; },
     SendMessageCommand: class { constructor(public input: any) { } },
 }));
-vi.mock('./secrets', () => ({
+vi.mock('../lambda/secrets', () => ({
     getSecret: async (name: string) =>
         ({ '/scoretrack/app-secret': 'test-secret', '/scoretrack/verify-token': 'test-token' })[name],
 }));

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler } from './scores';
+import { handler } from '../../lambda/api/scores';
 
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
 

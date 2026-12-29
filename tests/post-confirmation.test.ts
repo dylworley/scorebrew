@@ -1,6 +1,6 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler } from './post-confirmation';
+import { handler } from '../lambda/post-confirmation';
 
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
 

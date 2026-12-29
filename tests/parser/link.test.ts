@@ -1,6 +1,6 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { linkPhone } from './link';
+import { linkPhone } from '../../lambda/parser/link';
 
 const { db, cognito } = vi.hoisted(() => ({ db: vi.fn(), cognito: vi.fn() }));
 

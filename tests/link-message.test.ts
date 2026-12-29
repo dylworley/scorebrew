@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkCodeFrom } from './link-message';
+import { linkCodeFrom } from '../lambda/link-message';
 
 describe('linkCodeFrom', () => {
     it('reads the code, ignoring case and outer spaces', () => {

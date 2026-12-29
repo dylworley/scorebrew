@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMessage } from './index';
+import { parseMessage } from '../../../lambda/parser/games/index';
 
 const MISS = '⬛⬛⬛⬛⬛';
 const WIN = '🟩🟩🟩🟩🟩';

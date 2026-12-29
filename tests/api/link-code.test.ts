@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { linkCodeFrom } from '../link-message';
-import { handler } from './link-code';
+import { linkCodeFrom } from '../../lambda/link-message';
+import { handler } from '../../lambda/api/link-code';
 
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
 
