@@ -255,6 +255,7 @@ export class InfraStack extends cdk.Stack {
 
         parser.addEventSource(new SqsEventSource(scoresQueue, {
             batchSize: 10,
+            maxConcurrency: 2, // leaves the rest of the account's 10 Lambdas for the website
             reportBatchItemFailures: true,
         }));
 
