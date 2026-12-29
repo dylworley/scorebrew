@@ -19,6 +19,6 @@ export const handler:
         return {
             statusCode: 200,
             headers: {'content-type': 'application/json' },
-            body: JSON.stringify({ name: Item.name, createdAt: Item.createdAt}),
+            body: JSON.stringify({ name: Item.name, username: Item.displayName, createdAt: Item.createdAt }),
         };
     };

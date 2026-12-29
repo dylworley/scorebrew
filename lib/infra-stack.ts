@@ -4,7 +4,7 @@ import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Construct } from 'constructs';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
-import { AttributeType, BillingMode, ProjectionType,Table } from 'aws-cdk-lib/aws-dynamodb';
+import { AttributeType, BillingMode, ProjectionType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
@@ -19,7 +19,7 @@ import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
         super(scope, id);
-        for (const name of [ 'PHONE_NUMBER_ID', 'ALERT_EMAIL']) {
+        for (const name of ['PHONE_NUMBER_ID', 'ALERT_EMAIL']) {
             if (!process.env[name]) throw new Error(`${name} is missing from .env`);
         }
 
@@ -170,6 +170,24 @@ export class InfraStack extends cdk.Stack {
             authorizer,
         });
 
+        const setUsername = new NodejsFunction(this, 'UsernameFunction',
+            {
+                entry: 'lambda/api/username.ts',
+                runtime: Runtime.NODEJS_24_X,
+                timeout: cdk.Duration.seconds(5),
+                environment: { TABLE_NAME: usersTable.tableName, USER_POOL_ID: userPool.userPoolId },
+                logGroup: new LogGroup(this, 'UsernameLogs', { retention: RetentionDays.ONE_MONTH }),
+            }
+        );
+        usersTable.grantWriteData(setUsername);
+        userPool.grant(setUsername, 'cognito-idp:AdminUpdateUserAttributes');
+
+        api.addRoutes({
+            path: '/username',
+            methods: [HttpMethod.PUT],
+            integration: new HttpLambdaIntegration('UsernameIntegration', setUsername),
+            authorizer,
+        });
 
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
