@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     # dummy values so the stack can synth; no real settings or secrets live here
     env:
-      ALLOWED_NUMBERS: '440000000000'
       PHONE_NUMBER_ID: '000000000000000'
       ALERT_EMAIL: ci@example.com
 

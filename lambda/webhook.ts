@@ -2,10 +2,8 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
 import { getSecret } from './secrets';
 import type { LambdaFunctionURLEvent } from 'aws-lambda';
-import { linkCodeFrom } from './link-message';
 
 const sqs = new SQSClient({});
-const allowed = (process.env.ALLOWED_NUMBERS ?? '').split(',');
 
 export const handler = async (event: LambdaFunctionURLEvent) => {
 
@@ -36,7 +34,6 @@ export const handler = async (event: LambdaFunctionURLEvent) => {
     for (const change of entry.changes ?? []) {
       for (const message of change.value?.messages ?? []) {
         //ignore strangers and anything that isnt text
-        if (!allowed.includes(message.from) && !linkCodeFrom(message.text?.body)) continue;
         if (message.type !== 'text') continue;
 
         await sqs.send(new SendMessageCommand({

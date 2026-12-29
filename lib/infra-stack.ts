@@ -19,7 +19,7 @@ import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
         super(scope, id);
-        for (const name of ['ALLOWED_NUMBERS', 'PHONE_NUMBER_ID', 'ALERT_EMAIL']) {
+        for (const name of [ 'PHONE_NUMBER_ID', 'ALERT_EMAIL']) {
             if (!process.env[name]) throw new Error(`${name} is missing from .env`);
         }
 
@@ -32,7 +32,6 @@ export class InfraStack extends cdk.Stack {
             entry: 'lambda/webhook.ts',
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(10),
-            environment: { ALLOWED_NUMBERS: process.env.ALLOWED_NUMBERS! },
             logGroup: new LogGroup(this, 'WebhookLogs', { retention: RetentionDays.ONE_MONTH }),
         });
 
@@ -181,6 +180,7 @@ export class InfraStack extends cdk.Stack {
         scoresTable.grantWriteData(parser);
         linkCodesTable.grantReadWriteData(parser);
         usersTable.grantWriteData(parser);
+        usersTable.grantReadData(parser);
         userPool.grant(parser, 'cognito-idp:AdminUpdateUserAttributes');
         appSecret.grantRead(webhook);
         verifyToken.grantRead(webhook);

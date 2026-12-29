@@ -2,13 +2,18 @@ import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from './handler';
 
-const { send } = vi.hoisted(() => ({ send: vi.fn() }));
+// one fake per thing the handler asks for: who is this, save a score, link a phone
+const { findUser, save, linkPhone } = vi.hoisted(() => ({ findUser: vi.fn(), save: vi.fn(), linkPhone: vi.fn() }));
 
 // fake DynamoDB and Parameter Store; fetch (the call to Meta) is faked below
 vi.mock('@aws-sdk/lib-dynamodb', () => ({
-    DynamoDBDocumentClient: { from: () => ({ send }) },
-    PutCommand: class { constructor(public input: any) {} },
+    DynamoDBDocumentClient: {
+        from: () => ({ send: (command: any) => (command.kind === 'query' ? findUser : save)(command.input) }),
+    },
+    PutCommand: class { kind = 'put'; constructor(public input: any) {} },
+    QueryCommand: class { kind = 'query'; constructor(public input: any) {} },
 }));
+vi.mock('./link', () => ({ linkPhone }));
 vi.mock('../secrets', () => ({ getSecret: async () => 'test-token' }));
 
 const SCORE = 'Wordle 2,006 1/6\n\n🟩🟩🟩🟩🟩';
@@ -25,7 +30,9 @@ const run = (...texts: string[]) => {
 const duplicate = () => new ConditionalCheckFailedException({ message: 'exists', $metadata: {} });
 
 beforeEach(() => {
-    send.mockReset();
+    findUser.mockReset().mockResolvedValue({ Items: [{ userId: 'user-1' }] });
+    save.mockReset();
+    linkPhone.mockReset().mockResolvedValue(true);
     fetchMock.mockReset().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
     // keep the handler's logging out of the test output
@@ -41,22 +48,22 @@ afterEach(() => {
 describe('parser handler', () => {
     it('saves a score once per player and puzzle, then marks it read', async () => {
         expect(await run(SCORE)).toEqual({ batchItemFailures: [] });
-        expect(send.mock.calls[0][0].input).toMatchObject({
-            Item: { player: '447000000001', gameKey: 'wordle#2006', score: 1, sentAt: 100 },
+        expect(save.mock.calls[0][0]).toMatchObject({
+            Item: { player: 'user-1', gameKey: 'wordle#2006', score: 1, sentAt: 100 },
             ConditionExpression: 'attribute_not_exists(player)',
         });
         expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it('drops a duplicate quietly, with no read receipt', async () => {
-        send.mockRejectedValue(duplicate());
+        save.mockRejectedValue(duplicate());
 
         expect(await run(SCORE)).toEqual({ batchItemFailures: [] });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('retries when the save fails', async () => {
-        send.mockRejectedValue(new Error('DynamoDB is down'));
+        save.mockRejectedValue(new Error('DynamoDB is down'));
 
         expect(await run(SCORE)).toEqual({ batchItemFailures: [{ itemIdentifier: 'sqs-0' }] });
         expect(fetchMock).not.toHaveBeenCalled();
@@ -70,6 +77,44 @@ describe('parser handler', () => {
 
     it('fails only the bad message in a batch', async () => {
         expect(await run(SCORE, 'Merry Christmas')).toEqual({ batchItemFailures: [{ itemIdentifier: 'sqs-1' }] });
-        expect(send).toHaveBeenCalledOnce();
+        expect(save).toHaveBeenCalledOnce();
+    });
+
+    it('looks the sender up by phone number', async () => {
+        await run(SCORE);
+
+        expect(findUser.mock.calls[0][0]).toMatchObject({
+            IndexName: 'phone-index',
+            ExpressionAttributeValues: { ':phone': '447000000001' },
+        });
+    });
+
+    it('ignores an unregistered sender without failing the message', async () => {
+        findUser.mockResolvedValue({ Items: [] });
+
+        expect(await run(SCORE, 'Merry Christmas')).toEqual({ batchItemFailures: [] });
+        expect(save).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('retries when the user lookup fails', async () => {
+        findUser.mockRejectedValue(new Error('DynamoDB is down'));
+
+        expect(await run(SCORE)).toEqual({ batchItemFailures: [{ itemIdentifier: 'sqs-0' }] });
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it('links a phone before checking it is registered', async () => {
+        expect(await run('LINK K7MQ2XRT')).toEqual({ batchItemFailures: [] });
+        expect(linkPhone).toHaveBeenCalledWith('K7MQ2XRT', '447000000001');
+        expect(findUser).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('sends no read receipt for a code that does not work', async () => {
+        linkPhone.mockResolvedValue(false);
+
+        expect(await run('LINK K7MQ2XRT')).toEqual({ batchItemFailures: [] });
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

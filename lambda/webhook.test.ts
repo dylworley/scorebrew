@@ -5,7 +5,6 @@ import type { LambdaFunctionURLEvent } from 'aws-lambda';
 
 // vi.hoisted runs before the imports, so the webhook sees these when it loads
 const { send } = vi.hoisted(() => {
-    process.env.ALLOWED_NUMBERS = '447000000001';
     process.env.QUEUE_URL = 'test-queue';
     return { send: vi.fn() };
 });
@@ -54,7 +53,7 @@ describe('webhook verification', () => {
 });
 
 describe('webhook messages', () => {
-    it('queues a text from an allowed number', async () => {
+    it('queues a text message', async () => {
         expect(await post(payload())).toMatchObject({ statusCode: 200 });
         expect(send).toHaveBeenCalledOnce();
         expect(JSON.parse(send.mock.calls[0][0].input.MessageBody)).toEqual({
@@ -72,9 +71,10 @@ describe('webhook messages', () => {
         expect(send).not.toHaveBeenCalled();
     });
 
-    it('ignores a number that is not allowed', async () => {
+    // who may save scores is decided by the parser, not here
+    it('queues a text from any number', async () => {
         expect(await post(payload('447999999999'))).toMatchObject({ statusCode: 200 });
-        expect(send).not.toHaveBeenCalled();
+        expect(send).toHaveBeenCalledOnce();
     });
 
     it('ignores anything that is not text', async () => {
