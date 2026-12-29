@@ -189,6 +189,38 @@ export class InfraStack extends cdk.Stack {
             authorizer,
         });
 
+        const myScores = new NodejsFunction(this, 'ScoresFunction', {
+            entry: 'lambda/api/scores.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(5),
+            environment: { SCORES_TABLE: scoresTable.tableName },
+            logGroup: new LogGroup(this, 'ScoresLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+        scoresTable.grantReadData(myScores);
+
+        const leaderboard = new NodejsFunction(this, 'LeaderboardFunction', {
+            entry: 'lambda/api/leaderboard.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(5),
+            environment: { SCORES_TABLE: scoresTable.tableName, USERS_TABLE: usersTable.tableName },
+            logGroup: new LogGroup(this, 'LeaderboardLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+        scoresTable.grantReadData(leaderboard);
+        usersTable.grantReadData(leaderboard);
+
+        api.addRoutes({
+            path: '/scores',
+            methods: [HttpMethod.GET],
+            integration: new HttpLambdaIntegration('ScoresIntegration', myScores),
+            authorizer,
+        });
+        api.addRoutes({
+            path: '/leaderboard/{game}/{puzzle}',
+            methods: [HttpMethod.GET],
+            integration: new HttpLambdaIntegration('LeaderboardIntegration', leaderboard),
+            authorizer,
+        });
+
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
             runtime: Runtime.NODEJS_24_X,
