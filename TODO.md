@@ -16,16 +16,22 @@
 - [x] Tests for the webhook signature check and duplicate handling
 - [x] `typecheck` and `test` scripts in `package.json`
 - [x] Type the webhook event instead of `any`
+- [x] Tests for phone linking, user sign-up and every API route
 - [ ] README: what it does, architecture diagram, how to deploy
 - [x] GitHub Actions: typecheck, test and `cdk synth` on each push
 
 ## 4. New features needed before the front end
-- [ ] Users table (`userId` key, index on `phone`)
-- [ ] Cognito sign-up and sign-in
-- [ ] Link a phone number by sending a one-time code on WhatsApp
-- [ ] Replace `ALLOWED_NUMBERS` with the users table
-- [ ] Index on `gameKey` for leaderboards
-- [ ] Read API (never returns phone numbers)
+- [x] Users table (`userId` key, index on `phone`)
+- [x] Cognito sign-up and sign-in
+- [x] Link a phone number by sending a one-time code on WhatsApp
+- [x] Replace `ALLOWED_NUMBERS` with the users table
+- [x] Index on `gameKey` for leaderboards
+- [x] Read API (never returns phone numbers)
+- [x] Choose a unique username (`PUT /username`)
+
+## 5. With the front end
+- [ ] Allow the website to call the API (CORS)
+- [ ] Sign-up form asks for a username and saves it after the email is confirmed
 
 ## Later
 - [ ] Read receipts: permanent System User token, check blue ticks, timeout on the `markRead` fetch
@@ -33,3 +39,9 @@
 - [ ] WorDyl parser
 - [ ] Censorship on names and usernames nothing offensive as this will be on leaderboard
 - [ ] rate limiter on messages that can be sent via webhook
+
+## Before going live
+- [ ] Get a real phone number for the bot (still on Meta's test number)
+- [ ] Wipe test scores and test accounts
+- [ ] Remove the `adminUserPassword` sign-in flow, which is only there for terminal testing
+- [ ] Send Cognito emails through SES (the built-in sender has a low daily limit)
