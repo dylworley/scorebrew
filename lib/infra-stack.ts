@@ -4,7 +4,7 @@ import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Construct } from 'constructs';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
-import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { AttributeType, BillingMode, ProjectionType,Table } from 'aws-cdk-lib/aws-dynamodb';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
@@ -61,6 +61,14 @@ export class InfraStack extends cdk.Stack {
             billingMode: BillingMode.PAY_PER_REQUEST,
             removalPolicy: cdk.RemovalPolicy.RETAIN, // Retain the table when the stack is deleted
             pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+        });
+
+        scoresTable.addGlobalSecondaryIndex({
+            indexName: 'game-index',
+            partitionKey: { name: 'gameKey', type: AttributeType.STRING },
+            sortKey: { name: 'score', type: AttributeType.NUMBER },
+            projectionType: ProjectionType.INCLUDE,
+            nonKeyAttributes: ['solved', 'hardMode', 'grid', 'sentAt'],
         });
 
         const usersTable = new Table(this, 'UsersTable', {
