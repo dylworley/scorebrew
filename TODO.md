@@ -37,7 +37,7 @@
 - [ ] Read receipts: permanent System User token, check blue ticks, timeout on the `markRead` fetch
 - [ ] Per-message confirmation (reaction or reply; check Meta pricing)
 - [ ] WorDyl parser
-- [ ] Censorship on names and usernames nothing offensive as this will be on leaderboard
+- [x] Censorship on names and usernames nothing offensive as this will be on leaderboard (usernames are filtered; real names are never shown)
 - [ ] rate limiter on messages that can be sent via webhook
 
 ## Before going live

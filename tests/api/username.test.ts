@@ -54,6 +54,17 @@ describe('PUT /username', () => {
         },
     );
 
+    it.each(['fuck', 'Sh1t', 'fuuuck', 'f_u_c_k', 'xx_shit_xx', 'the_wanker'])('refuses the offensive name %s', async (name) => {
+        expect((await run(body(name))).statusCode).toBe(400);
+        expect(cognito).not.toHaveBeenCalled();
+        expect(db).not.toHaveBeenCalled();
+    });
+
+    // innocent names that a careless filter would block
+    it.each(['Scunthorpe', 'assassin', 'class_act', 'push_it', 'mass_hit'])('allows %s', async (name) => {
+        expect((await run(body(name))).statusCode).toBe(200);
+    });
+
     it('refuses a body that is not JSON', async () => {
         expect((await run('nope')).statusCode).toBe(400);
     });
