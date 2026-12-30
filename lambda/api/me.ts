@@ -19,6 +19,7 @@ export const handler:
         return {
             statusCode: 200,
             headers: {'content-type': 'application/json' },
-            body: JSON.stringify({ name: Item.name, username: Item.displayName, createdAt: Item.createdAt }),
+            // Whether a phone is linked, but never the number itself
+            body: JSON.stringify({ name: Item.name, username: Item.displayName, createdAt: Item.createdAt, phoneLinked: Boolean(Item.phone) }),
         };
     };

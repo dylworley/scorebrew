@@ -33,7 +33,13 @@ describe('GET /me', () => {
         const res = await run();
 
         expect(res.statusCode).toBe(200);
-        expect(JSON.parse(res.body)).toEqual({ name: 'Test User', username: 'test_player', createdAt: 'then' });
+        expect(JSON.parse(res.body)).toEqual({ name: 'Test User', username: 'test_player', createdAt: 'then', phoneLinked: true });
+    });
+
+    it('says when no phone is linked yet', async () => {
+        send.mockResolvedValue({ Item: { userId: 'user-1' } });
+
+        expect(JSON.parse((await run()).body).phoneLinked).toBe(false);
     });
 
     it('returns 404 when there is no row', async () => {

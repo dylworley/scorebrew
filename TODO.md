@@ -30,8 +30,11 @@
 - [x] Choose a unique username (`PUT /username`)
 
 ## 5. With the front end
-- [ ] Allow the website to call the API (CORS)
-- [ ] Sign-up form asks for a username and saves it after the email is confirmed
+- [ ] Allow the website to call the API (CORS): `localhost:3000` is allowed, the CloudFront address still needs adding
+- [x] Sign-up form asks for a username and saves it after the email is confirmed
+- [x] Website in `web/` (Next.js): sign up, log in, link phone, Today, Leaderboard, My scores, Account
+- [x] Points leaderboard API (`GET /board`)
+- [ ] Host the website on S3 and CloudFront (CDK)
 
 ## Later
 - [ ] Read receipts: permanent System User token, check blue ticks, timeout on the `markRead` fetch
@@ -44,4 +47,5 @@
 - [ ] Get a real phone number for the bot (still on Meta's test number)
 - [ ] Wipe test scores and test accounts
 - [ ] Remove the `adminUserPassword` sign-in flow, which is only there for terminal testing
+- [ ] Remove `localhost:3000` from the API's CORS list, or give development its own stack
 - [ ] Send Cognito emails through SES (the built-in sender has a low daily limit)

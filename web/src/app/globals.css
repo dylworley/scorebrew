@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Pastel tiles are the same in both themes; only the table they sit on changes */
+:root {
+  --on: #453c5c;
+  --tile-blue: #c3e2f5;
+  --tile-blue-edge: #94c3df;
+  --tile-peach: #fde2c4;
+  --tile-peach-edge: #efc596;
+  --tile-lilac: #d6c8f5;
+  --tile-lilac-edge: #b09bdd;
+  --tile-rose: #f9c6d7;
+  --tile-rose-edge: #e79ab3;
+
+  --background: #ffffff;
+  --foreground: #453c5c;
+  --soft: #706785;
+  --line: #ebe3f0;
+  --edge: #948aac;
+  --mist: #ece8f6;
+  --mist-edge: #d3cce6;
+  --on-mist: #453c5c;
+  --bar: #ffffff;
+  --you: #f5f2fc;
+  --dash: #bdb3d3;
+  --exact: #3f7fb0;
+  --near: #b9741f;
+  --miss: #948aac;
+  --group-pink: #c4537a;
+  --group-violet: #8265c4;
+  --bad: #a8325a;
+}
+
+.dark {
+  --background: #231e33;
+  --foreground: #f1edfa;
+  --soft: #b6adc9;
+  --line: #453d60;
+  --edge: #7d739c;
+  --mist: #3a3355;
+  --mist-edge: #171320;
+  --on-mist: #f1edfa;
+  --bar: #2a2440;
+  --you: #2e2845;
+  --dash: #6a6090;
+  --exact: #8fc4e8;
+  --near: #f2c08a;
+  --miss: #7d739c;
+  --group-pink: #f0a8c0;
+  --group-violet: #b9a3ee;
+  --bad: #f4a3bd;
+}
+
+/* The names shadcn components use, pointed at our colours */
+:root,
+.dark {
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--tile-lilac);
+  --primary-foreground: var(--on);
+  --secondary: var(--mist);
+  --secondary-foreground: var(--on-mist);
+  --muted: var(--mist);
+  --muted-foreground: var(--soft);
+  --accent: var(--mist);
+  --accent-foreground: var(--on-mist);
+  --destructive: var(--bad);
+  --border: var(--line);
+  --input: var(--edge);
+  --ring: #9a80d8;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-franklin), Arial, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-on: var(--on);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-bar: var(--bar);
+  --color-you: var(--you);
+  --color-tile-lilac: var(--tile-lilac);
+  --color-tile-rose: var(--tile-rose);
+  --color-exact: var(--exact);
+  --color-near: var(--near);
+  --color-miss: var(--miss);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+
+  --animate-flip: flip 0.5s both;
+  @keyframes flip {
+    from {
+      transform: rotateX(90deg);
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground tabular-nums;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

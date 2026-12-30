@@ -1,2 +1,7 @@
+# web/ is the website; the root is the backend and infrastructure
+packages:
+  - web
 allowBuilds:
   esbuild: false
+  sharp: false
+  unrs-resolver: false

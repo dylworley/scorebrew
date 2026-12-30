@@ -31,6 +31,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+      # the website has its own checks
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web typecheck
+      - run: pnpm --filter web test
+      - run: pnpm --filter web build
+
       # cdk.json loads .env, so the file has to exist
       - run: touch .env
       - run: pnpm cdk synth --quiet

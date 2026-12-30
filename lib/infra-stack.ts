@@ -11,10 +11,16 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
-import { AccountRecovery, FeaturePlan, Mfa, UserPool, UserPoolOperation } from 'aws-cdk-lib/aws-cognito'
-import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
+import { AccountRecovery, ClientAttributes, FeaturePlan, Mfa, UserPool, UserPoolOperation } from 'aws-cdk-lib/aws-cognito'
+import { CorsHttpMethod, HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import { BlockPublicAccess, Bucket } from 'aws-cdk-lib/aws-s3';
+import { Distribution, Function as CloudFrontFunction, FunctionCode, FunctionEventType, FunctionRuntime, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
+import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
+import { existsSync } from 'node:fs';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -115,6 +121,8 @@ export class InfraStack extends cdk.Stack {
             authFlows: { userSrp: true, adminUserPassword: true },
             preventUserExistenceErrors: true,
             refreshTokenValidity: cdk.Duration.days(30),
+            // The website may only change these; usernames and phones go through our own checks
+            writeAttributes: new ClientAttributes().withStandardAttributes({ email: true, fullname: true }),
         });
 
         const postConfirmation = new NodejsFunction(this, 'PostConfirmationFunction', {
@@ -137,8 +145,79 @@ export class InfraStack extends cdk.Stack {
         });
         usersTable.grantReadData(me);
 
+        const siteBucket = new Bucket(this, 'SiteBucket', {
+            blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
+            enforceSSL: true,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            autoDeleteObjects: true
+        });
+
+        // S3 only knows exact file names, so turn /login/ into /login/index.html
+        const rewriteUrl = new CloudFrontFunction(this, 'RewriteUrl', {
+            runtime: FunctionRuntime.JS_2_0,
+            code: FunctionCode.fromInline(`
+                function handler(event) {
+                    var request = event.request;
+                    var uri = request.uri;
+                    if (uri.endsWith('/')) {
+                        request.uri += 'index.html';
+                    } else if (!uri.split('/').pop().includes('.')) {
+                        return { statusCode: 301, headers: { location: { value: uri + '/' } } };
+                    }
+                    return request;
+                }
+            `),
+        });
+
+        // Your own domain, if .env has one. Without it the site keeps the CloudFront address
+        const siteDomain = process.env.SITE_DOMAIN;
+        const certArn = process.env.SITE_CERT_ARN;
+        const customDomain = siteDomain && certArn
+            ? { domainNames: [siteDomain], certificate: Certificate.fromCertificateArn(this, 'SiteCert', certArn) }
+            : {};
+
+        const distribution = new Distribution(this, 'SiteDistribution', {
+            ...customDomain,
+            defaultRootObject: 'index.html',
+            defaultBehavior: {
+                origin: S3BucketOrigin.withOriginAccessControl(siteBucket),
+                viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                functionAssociations: [
+                    { function: rewriteUrl, eventType: FunctionEventType.VIEWER_REQUEST },
+                ],
+            },
+            errorResponses: [
+                {
+                    httpStatus: 403, responseHttpStatus: 404, responsePagePath: '/404.html'
+                },
+            ],
+        });
+
+        // Uploads web/out, then tells CloudFront to drop its old copies
+        if (existsSync('web/out/index.html')) {
+            new BucketDeployment(this, 'SiteDeployment', {
+                sources: [Source.asset('web/out')],
+                destinationBucket: siteBucket,
+                distribution,
+                distributionPaths: ['/*'],
+            });
+        } else {
+            cdk.Annotations.of(this).addWarningV2('site:missing', 'web/out is missing, so the website was not uploaded. Run: pnpm --filter web build');
+        }
+
         const api = new HttpApi(this, 'Api', {
-            createDefaultStage: false
+            createDefaultStage: false,
+            // Browsers only let these sites call the API
+            corsPreflight: {
+                allowOrigins: [
+                    'http://localhost:3000',
+                    `https://${distribution.distributionDomainName}`,
+                    ...(siteDomain ? [`https://${siteDomain}`] : []),
+                ],
+                allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT],
+                allowHeaders: ['authorization', 'content-type'],
+                maxAge: cdk.Duration.days(1),
+            },
         });
         const stage = api.addStage('DefaultStage', {
             stageName: '$default',
@@ -230,6 +309,22 @@ export class InfraStack extends cdk.Stack {
             authorizer,
         });
 
+        const board = new NodejsFunction(this, 'BoardFunction', {
+            entry: 'lambda/api/board.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(10),
+            environment: { SCORES_TABLE: scoresTable.tableName, USERS_TABLE: usersTable.tableName },
+            logGroup: new LogGroup(this, 'BoardLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+        scoresTable.grantReadData(board);
+        usersTable.grantReadData(board);
+        api.addRoutes({
+            path: '/board',
+            methods: [HttpMethod.GET],
+            integration: new HttpLambdaIntegration('BoardIntegration', board),
+            authorizer,
+        });
+
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
             runtime: Runtime.NODEJS_24_X,
@@ -279,5 +374,6 @@ export class InfraStack extends cdk.Stack {
             value: webClient.userPoolClientId
         });
         new cdk.CfnOutput(this, 'ApiUrl', { value: stage.url });
+        new cdk.CfnOutput(this, 'SiteUrl', { value: `https://${distribution.distributionDomainName}` });
     }
 }
