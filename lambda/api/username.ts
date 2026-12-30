@@ -1,22 +1,11 @@
 import type { APIGatewayProxyHandlerV2WithJWTAuthorizer } from 'aws-lambda';
-import { englishDataset, englishRecommendedTransformers, RegExpMatcher } from 'obscenity';
 import { AdminUpdateUserAttributesCommand, AliasExistsException, CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { isOffensive, VALID_USERNAME } from '../username-rules';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const cognito = new CognitoIdentityProviderClient({});
-
-const VALID = /^[A-Za-z0-9_]{3,20}$/;
-
-const profanity = new RegExpMatcher({ ...englishDataset.build(), ...englishRecommendedTransformers });
-
-function isOffensive(name: string) {
-    const words = name.replace(/_/g, ' ');
-    // joins spelled-out letters (f_u_c_k) without joining whole words (push_it)
-    const joined = words.replace(/\b(\w) (?=\w\b)/g, '$1');
-    return [name, words, joined].some((version) => profanity.hasMatch(version));
-}
 
 const reply = (statusCode: number, body: object) => ({
     statusCode,
@@ -36,7 +25,7 @@ export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = async (event) 
     } catch {
         return reply(400, { message: 'Body must be JSON' });
     }
-    if (typeof username !== 'string' || !VALID.test(username)) {
+    if (typeof username !== 'string' || !VALID_USERNAME.test(username)) {
         return reply(400, { message: 'Use 3 to 20 letters, numbers or underscores' });
     }
     if (isOffensive(username)) {

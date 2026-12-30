@@ -9,7 +9,8 @@ import { CodeInput } from "@/components/code-input";
 import { Field, FormError } from "@/components/field";
 import { Segmented } from "@/components/segmented";
 import { UsernameForm } from "@/components/username-form";
-import { authMessage, changeEmail, confirmNewEmail, currentEmail, signOut } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { authMessage, changeEmail, confirmNewEmail, currentEmail, sendDeleteCode, signOut } from "@/lib/auth";
 import { useMe } from "@/lib/queries";
 import { emailRule } from "@/lib/rules";
 
@@ -63,11 +64,57 @@ function EmailForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** Needs a code from the account's email, so an unlocked phone or laptop isn't enough */
+function DeleteAccount({ email, onCancel }: { email: string; onCancel: () => void }) {
+  const [code, setCode] = useState("");
+  const send = useMutation({ mutationFn: sendDeleteCode });
+  const remove = useMutation({
+    mutationFn: async (code: string) => {
+      await api.deleteAccount(code);
+      await signOut().catch(() => {}); // the account is gone; this only clears the browser
+    },
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    onSuccess: () => window.location.assign("/signup/"),
+  });
+  const error = send.error ?? remove.error;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!send.isSuccess) send.mutate();
+    else if (code.length === 6) remove.mutate(code);
+  };
+
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4 rounded-xl border-[1.5px] border-destructive p-4">
+      <h2 className="text-lg font-extrabold">Delete your account?</h2>
+      <p>This removes your login, your scores and your linked number. It can&apos;t be undone.</p>
+      {send.isSuccess && (
+        <>
+          <p className="text-soft">Enter the 6-digit code we sent to {email}.</p>
+          <CodeInput label="6-digit code" value={code} onChange={setCode} />
+        </>
+      )}
+      <FormError message={error ? authMessage(error) : undefined} />
+      <Action
+        type="submit"
+        variant="outline"
+        className="border-destructive text-destructive"
+        disabled={send.isPending || remove.isPending || (send.isSuccess && code.length < 6)}
+      >
+        {send.isSuccess ? "Delete my account" : "Email me a code"}
+      </Action>
+      <Action variant="link" onClick={onCancel}>
+        Keep my account
+      </Action>
+    </form>
+  );
+}
+
 export default function Account() {
   const me = useMe();
   const email = useQuery({ queryKey: ["email"], queryFn: currentEmail });
   const { resolvedTheme, setTheme } = useTheme();
-  const [editing, setEditing] = useState<"username" | "email" | null>(null);
+  const [editing, setEditing] = useState<"username" | "email" | "delete" | null>(null);
   const logOut = useMutation({
     mutationFn: signOut,
     // A full page load, so nothing of this account is left in memory
@@ -114,9 +161,18 @@ export default function Account() {
         <Segmented label="Appearance" value={(resolvedTheme ?? "light") as "light" | "dark"} options={THEMES} onChange={setTheme} />
       </div>
 
-      <Action variant="link" className="self-start" onClick={() => logOut.mutate()} disabled={logOut.isPending}>
-        Log out
-      </Action>
+      {editing === "delete" ? (
+        <DeleteAccount email={email.data ?? ""} onCancel={() => setEditing(null)} />
+      ) : (
+        <div className="flex flex-wrap gap-x-8">
+          <Action variant="link" onClick={() => logOut.mutate()} disabled={logOut.isPending}>
+            Log out
+          </Action>
+          <Action variant="link" className="text-destructive" onClick={() => setEditing("delete")}>
+            Delete account
+          </Action>
+        </div>
+      )}
     </div>
   );
 }

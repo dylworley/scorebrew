@@ -51,6 +51,7 @@ export function demoRequest(method: string, path: string, body?: object): unknow
   if (path === "/scores") return { scores };
   if (path.startsWith("/board")) return path.endsWith("today") ? todayOnly : board;
   if (path === "/link-code") return { message: "LINK K7MQ2XRT" };
+  if (method === "DELETE") return { deleted: true };
   if (method === "PUT") return { username: (username = (body as { username: string }).username) };
   throw new Error(`No demo data for ${method} ${path}`);
 }

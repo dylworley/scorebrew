@@ -21,6 +21,7 @@ import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { existsSync } from 'node:fs';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
+import { Policy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -136,6 +137,20 @@ export class InfraStack extends cdk.Stack {
         usersTable.grantWriteData(postConfirmation);
         userPool.addTrigger(UserPoolOperation.POST_CONFIRMATION, postConfirmation);
 
+        // Refuses a sign up whose email or username is already in use
+        const preSignUp = new NodejsFunction(this, 'PreSignUpFunction', {
+            entry: 'lambda/pre-sign-up.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(5), // Cognito gives up after 5
+            memorySize: 256, // more memory also means a faster start
+            logGroup: new LogGroup(this, 'PreSignUpLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+        userPool.addTrigger(UserPoolOperation.PRE_SIGN_UP, preSignUp);
+        // Not userPool.grant: the pool already depends on this function, so that would be a circle
+        preSignUp.role!.attachInlinePolicy(new Policy(this, 'PreSignUpPolicy', {
+            statements: [new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [userPool.userPoolArn] })],
+        }));
+
         const me = new NodejsFunction(this, 'MeFunction', {
             entry: 'lambda/api/me.ts',
             runtime: Runtime.NODEJS_24_X,
@@ -214,7 +229,7 @@ export class InfraStack extends cdk.Stack {
                     `https://${distribution.distributionDomainName}`,
                     ...(siteDomain ? [`https://${siteDomain}`] : []),
                 ],
-                allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT],
+                allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.DELETE],
                 allowHeaders: ['authorization', 'content-type'],
                 maxAge: cdk.Duration.days(1),
             },
@@ -325,6 +340,27 @@ export class InfraStack extends cdk.Stack {
             authorizer,
         });
 
+        const deleteAccount = new NodejsFunction(this, 'DeleteAccountFunction', {
+            entry: 'lambda/api/delete-account.ts',
+            runtime: Runtime.NODEJS_24_X,
+            timeout: cdk.Duration.seconds(15),
+            environment: {
+                SCORES_TABLE: scoresTable.tableName,
+                USERS_TABLE: usersTable.tableName,
+                USER_POOL_ID: userPool.userPoolId,
+            },
+            logGroup: new LogGroup(this, 'DeleteAccountLogs', { retention: RetentionDays.ONE_MONTH }),
+        });
+        scoresTable.grantReadWriteData(deleteAccount);
+        usersTable.grantReadWriteData(deleteAccount);
+        userPool.grant(deleteAccount, 'cognito-idp:AdminDeleteUser');
+        api.addRoutes({
+            path: '/account',
+            methods: [HttpMethod.DELETE],
+            integration: new HttpLambdaIntegration('DeleteAccountIntegration', deleteAccount),
+            authorizer,
+        });
+
         const parser = new NodejsFunction(this, 'ParserFunction', {
             entry: 'lambda/parser/handler.ts',
             runtime: Runtime.NODEJS_24_X,
@@ -343,7 +379,7 @@ export class InfraStack extends cdk.Stack {
         linkCodesTable.grantReadWriteData(parser);
         usersTable.grantWriteData(parser);
         usersTable.grantReadData(parser);
-        userPool.grant(parser, 'cognito-idp:AdminUpdateUserAttributes');
+        userPool.grant(parser, 'cognito-idp:AdminUpdateUserAttributes', 'cognito-idp:AdminDeleteUserAttributes');
         appSecret.grantRead(webhook);
         verifyToken.grantRead(webhook);
         whatsappToken.grantRead(parser);

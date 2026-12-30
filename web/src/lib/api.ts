@@ -57,6 +57,7 @@ const schemas = {
   }),
   linkCode: z.object({ message: z.string() }),
   username: z.object({ username: z.string() }),
+  deleted: z.object({ deleted: z.literal(true) }),
 };
 
 export type Me = z.infer<typeof schemas.me>;
@@ -89,4 +90,5 @@ export const api = {
   board: (period: Period) => request(schemas.board, "GET", `/board?period=${period}`),
   linkCode: () => request(schemas.linkCode, "POST", "/link-code"),
   setUsername: (username: string) => request(schemas.username, "PUT", "/username", { username }),
+  deleteAccount: (code: string) => request(schemas.deleted, "DELETE", "/account", { code }),
 };

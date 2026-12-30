@@ -44,7 +44,12 @@ export async function signUp(input: { name: string; username: string; email: str
     await cognito.signUp({
       username: id,
       password: input.password,
-      options: { userAttributes: { email: input.email, name: input.name }, autoSignIn: true },
+      options: {
+        userAttributes: { email: input.email, name: input.name },
+        // Not saved yet; sent so a taken username is refused now rather than later
+        clientMetadata: { username: input.username },
+        autoSignIn: true,
+      },
     });
   }
   localStorage.setItem(PENDING, JSON.stringify({ id, email: input.email } satisfies Pending));
@@ -110,6 +115,11 @@ export async function confirmNewEmail(code: string) {
   if (!config.demo) await cognito.confirmUserAttribute({ userAttributeKey: "email", confirmationCode: code });
 }
 
+/** Emails a 6-digit code, which the back end checks before deleting the account */
+export async function sendDeleteCode() {
+  if (!config.demo) await cognito.sendUserAttributeVerificationCode({ userAttributeKey: "email" });
+}
+
 // Cognito's error names, in words that say what to do
 const MESSAGES: Record<string, string> = {
   NotAuthorizedException: "Those details don't match. Check them and try again, or reset your password.",
@@ -117,7 +127,7 @@ const MESSAGES: Record<string, string> = {
   UserNotConfirmedException: "Confirm your email before logging in.",
   CodeMismatchException: "That code isn't right. Check the email and try again.",
   ExpiredCodeException: "That code has expired. Ask for a new one.",
-  AliasExistsException: "That email already has an account. Log in instead.",
+  AliasExistsException: "That email is already used by another account.",
   LimitExceededException: "Too many tries. Wait a few minutes, then try again.",
   TooManyRequestsException: "Too many tries. Wait a few minutes, then try again.",
 };

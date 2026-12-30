@@ -1,7 +1,7 @@
 export const GAMES = [
-  { id: "wordle", name: "Wordle" },
-  { id: "connections", name: "Connections" },
-  { id: "krillion", name: "Krillion" },
+  { id: "wordle", name: "Wordle", url: "https://www.nytimes.com/games/wordle/index.html" },
+  { id: "connections", name: "Connections", url: "https://www.nytimes.com/games/connections" },
+  { id: "krillion", name: "Krillion", url: "https://krillion.io/" },
 ] as const;
 
 export type GameId = (typeof GAMES)[number]["id"];

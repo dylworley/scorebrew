@@ -13,15 +13,30 @@ import { describeResult, GAMES, type GameId } from "@/lib/games";
 import { useBoard, useMe, useScores } from "@/lib/queries";
 
 /** One of your three results for today, or the gap where it will go */
-function TodayResult({ game, name, score, prompt }: { game: GameId; name: string; score?: Score; prompt: boolean }) {
-  const result = score ? describeResult(game, score) : { value: "–", unit: "not played", tone: "empty" as const };
+function TodayResult({ game, name, url, score, prompt }: { game: GameId; name: string; url: string; score?: Score; prompt: boolean }) {
+  const result = score ? describeResult(game, score) : { value: "–", unit: "play now", tone: "empty" as const };
+  const tile = (
+    <Tile tone={result.tone} className="size-27 content-center gap-0.5 rounded-[18px] md:size-37.5">
+      <span className="text-5xl leading-none md:text-[68px]">{result.value}</span>
+      <span className="text-[13px] font-semibold">{result.unit}</span>
+    </Tile>
+  );
+  // The games open in a new tab, so Scorebrew is still here to come back to
+  const toGame = { href: url, target: "_blank", rel: "noreferrer" };
   return (
     <div className="flex min-w-0 flex-col items-center gap-3.5 text-center">
-      <Tile tone={result.tone} className="size-27 content-center gap-0.5 rounded-[18px] md:size-37.5">
-        <span className="text-5xl leading-none md:text-[68px]">{result.value}</span>
-        <span className="text-[13px] font-semibold">{result.unit}</span>
-      </Tile>
-      <h2 className="text-base font-extrabold">{name}</h2>
+      {score ? (
+        tile
+      ) : (
+        <a {...toGame} aria-label={`Play ${name}`} className="rounded-[18px]">
+          {tile}
+        </a>
+      )}
+      <h2 className="text-base font-extrabold">
+        <a {...toGame} className="inline-block py-1 underline underline-offset-4">
+          {name}
+        </a>
+      </h2>
       {score?.grid && <ResultGrid game={game} grid={score.grid} size="size-3 md:size-4" />}
       {!score && prompt && (
         <p className="max-w-45 text-sm leading-snug text-soft">Share your result to Scorebrew on WhatsApp.</p>
@@ -50,7 +65,7 @@ export default function Today() {
 
       <section aria-label="Your games" className="grid grid-cols-3 gap-2.5 md:gap-6">
         {GAMES.map((game) => (
-          <TodayResult key={game.id} game={game.id} name={game.name} score={mine.get(game.id)} prompt={!isNew} />
+          <TodayResult key={game.id} game={game.id} name={game.name} url={game.url} score={mine.get(game.id)} prompt={!isNew} />
         ))}
       </section>
 

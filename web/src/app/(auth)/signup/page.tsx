@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Action } from "@/components/action";
 import { Field, FormError } from "@/components/field";
 import { authMessage, signUp } from "@/lib/auth";
-import { emailRule, passwordRule, usernameRule } from "@/lib/rules";
+import { emailRule, passwordRule, signUpRefusal, usernameRule } from "@/lib/rules";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(100, "That name is too long"),
@@ -24,8 +24,16 @@ export default function SignUp() {
     resolver: zodResolver(schema),
     defaultValues: { name: "", username: "", email: "", password: "" },
   });
-  const create = useMutation({ mutationFn: signUp, onSuccess: () => router.push("/confirm/") });
+  const create = useMutation({
+    mutationFn: signUp,
+    onSuccess: () => router.push("/confirm/"),
+    onError: (error) => {
+      const refusal = signUpRefusal(error);
+      if (refusal) form.setError(refusal.field, { message: refusal.message }, { shouldFocus: true });
+    },
+  });
   const { errors } = form.formState;
+  const otherError = create.error && !signUpRefusal(create.error) ? create.error : null;
 
   return (
     <form noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))} className="flex flex-col gap-4">
@@ -55,7 +63,7 @@ export default function SignUp() {
         error={errors.password?.message}
         {...form.register("password")}
       />
-      <FormError message={create.error ? authMessage(create.error) : undefined} />
+      <FormError message={otherError ? authMessage(otherError) : undefined} />
       <Action type="submit" disabled={create.isPending}>
         Create account
       </Action>
