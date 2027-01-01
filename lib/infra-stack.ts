@@ -11,7 +11,7 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
-import { AccountRecovery, ClientAttributes, FeaturePlan, Mfa, UserPool, UserPoolOperation } from 'aws-cdk-lib/aws-cognito'
+import { AccountRecovery, ClientAttributes, FeaturePlan, Mfa, UserPool, UserPoolOperation, UserPoolEmail } from 'aws-cdk-lib/aws-cognito'
 import { CorsHttpMethod, HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
@@ -22,6 +22,7 @@ import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { existsSync } from 'node:fs';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import { Policy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { EmailIdentity, Identity } from 'aws-cdk-lib/aws-ses';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -99,6 +100,15 @@ export class InfraStack extends cdk.Stack {
             partitionKey: { name: 'phone', type: AttributeType.STRING },
         });
 
+        const mailDomain = process.env.MAIL_DOMAIN;
+        if (mailDomain) {
+            const identity = new EmailIdentity(this, 'MailIdentity', { identity: Identity.domain(mailDomain) });
+
+            identity.dkimRecords.forEach((record, i) => {
+                new cdk.CfnOutput(this, `MailDns${i + 1}`, { value: `${record.name} CNAME ${record.value}` });
+            });
+        }
+
         const userPool = new UserPool(this, 'UserPool', {
             featurePlan: FeaturePlan.LITE,
             selfSignUpEnabled: true,
@@ -116,6 +126,17 @@ export class InfraStack extends cdk.Stack {
             enableSmsRole: false,
             accountRecovery: AccountRecovery.EMAIL_ONLY,
             removalPolicy: cdk.RemovalPolicy.RETAIN,
+            email: mailDomain ? UserPoolEmail.withSES({
+                fromEmail: `no-reply@${mailDomain}`,
+                fromName: 'Scorebrew',
+                sesRegion: 'eu-north-1',
+                sesVerifiedDomain: mailDomain,
+            })
+            :undefined,
+            userVerification: {
+                emailSubject: 'Your Scorebrew code',
+                emailBody: 'Your Scorebrew code is {####}',
+            },
         });
 
         const webClient = userPool.addClient('WebClient', {
