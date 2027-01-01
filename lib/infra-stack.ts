@@ -23,6 +23,7 @@ import { existsSync } from 'node:fs';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import { Policy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { EmailIdentity, Identity } from 'aws-cdk-lib/aws-ses';
+import { codeEmail } from '../lambda/emails';
 
 export class InfraStack extends cdk.Stack {
     constructor(scope: Construct, id: string) {
@@ -135,7 +136,7 @@ export class InfraStack extends cdk.Stack {
             :undefined,
             userVerification: {
                 emailSubject: 'Your Scorebrew code',
-                emailBody: 'Your Scorebrew code is {####}',
+                emailBody: codeEmail,
             },
         });
 
@@ -151,11 +152,21 @@ export class InfraStack extends cdk.Stack {
             entry: 'lambda/post-confirmation.ts',
             runtime: Runtime.NODEJS_24_X,
             timeout: cdk.Duration.seconds(5),
+            memorySize: 256, // more memory also means a faster start
             environment: { TABLE_NAME: usersTable.tableName },
             logGroup: new LogGroup(this, 'PostConfirmationLogs', { retention: RetentionDays.ONE_MONTH }),
         });
 
         usersTable.grantWriteData(postConfirmation);
+        if (mailDomain) {
+            postConfirmation.addEnvironment('MAIL_FROM', `Scorebrew <no-reply@${mailDomain}>`);
+            postConfirmation.addEnvironment('SITE_URL', `https://${process.env.SITE_DOMAIN ?? mailDomain}`);
+            // Allowed to send from our domain, and nothing else
+            postConfirmation.addToRolePolicy(new PolicyStatement({
+                actions: ['ses:SendEmail'],
+                resources: [this.formatArn({ service: 'ses', resource: 'identity', resourceName: mailDomain })],
+            }));
+        }
         userPool.addTrigger(UserPoolOperation.POST_CONFIRMATION, postConfirmation);
 
         // Refuses a sign up whose email or username is already in use

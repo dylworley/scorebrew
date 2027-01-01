@@ -110,6 +110,7 @@ In the Meta app's WhatsApp configuration, set the callback URL to the `WebhookUr
 |---|---|---|---|
 | `PHONE_NUMBER_ID` | `.env` | yes | Meta's ID for the bot's number |
 | `ALERT_EMAIL` | `.env` | yes | Told when a message can't be processed |
+| `MAIL_DOMAIN` | `.env` | no | Domain verified in Amazon SES, to send branded emails from |
 | `SITE_DOMAIN` | `.env` | no | Your own domain for the site |
 | `SITE_CERT_ARN` | `.env` | with `SITE_DOMAIN` | Certificate for that domain, issued in `us-east-1` |
 | `NEXT_PUBLIC_API_URL` | `web/.env.local` | yes | `ApiUrl` output |

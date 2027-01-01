@@ -73,7 +73,7 @@ flowchart TB
 | Parser | Links phones, validates results, saves scores | [`lambda/parser/`](../lambda/parser) |
 | Game parsers | One per game: recognise the message and check it adds up | [`lambda/parser/games/`](../lambda/parser/games) |
 | API handlers | One Lambda for each route | [`lambda/api/`](../lambda/api) |
-| Sign-up triggers | Refuse duplicates, then create the user's row | [`pre-sign-up.ts`](../lambda/pre-sign-up.ts), [`post-confirmation.ts`](../lambda/post-confirmation.ts) |
+| Sign-up triggers | Refuse duplicates, then create the user's row and send a welcome email | [`pre-sign-up.ts`](../lambda/pre-sign-up.ts), [`post-confirmation.ts`](../lambda/post-confirmation.ts) |
 | Website | Next.js, exported to static files | [`web/src/`](../web/src) |
 
 A CloudFront function rewrites `/login/` to `/login/index.html`, because S3 only serves exact file names.
@@ -259,7 +259,6 @@ No response includes a phone number or another player's user ID.
 
 - **The points board scans the whole scores table.** This is fine for a group of friends. A date index or stored totals would come first if it grew.
 - **The bot uses Meta's test number**, which only works with a few registered phones.
-- **Cognito's built-in email** has a low daily limit. Amazon SES would replace it.
 - **Two people signing up at once** can pick the same username. The second is asked to choose again.
 - **Changes made in the AWS console** to Cognito users aren't copied to DynamoDB.
 - **Adding a game** means a new parser plus updates to the points rules and website.
